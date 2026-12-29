@@ -8,9 +8,6 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: ‘8.7’
       - name: Dosyalari olustur
         run: |
           mkdir -p src/main/java/app/yks src/main/res/layout src/main/res/xml src/main/res/drawable
@@ -65,68 +62,3 @@ jobs:
             android:orientation=“vertical” android:gravity=“center” android:background=“@drawable/bg”>
             <TextView android:id=“@+id/gun” android:layout_width=“wrap_content” android:layout_height=“wrap_content”
               android:textColor=“#FFFFFF” android:textSize=“22sp”/>
-            <Chronometer android:id=“@+id/sure” android:layout_width=“wrap_content” android:layout_height=“wrap_content”
-              android:textColor=“#FFFFFF” android:textSize=“18sp”/>
-          </LinearLayout>
-          EOF
-
-          cat > src/main/java/app/yks/Sayac.java <<‘EOF’
-          package app.yks;
-          import android.appwidget.*;
-          import android.content.Context;
-          import android.os.SystemClock;
-          import android.widget.RemoteViews;
-          import java.time.OffsetDateTime;
-
-          public class Sayac extends AppWidgetProvider {
-            static long kalan() {
-              long hedef = OffsetDateTime.parse(“2027-06-19T10:15:00+03:00”).toEpochSecond() * 1000;
-              return Math.max(0, hedef - System.currentTimeMillis());
-            }
-            @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
-              long k = kalan();
-              RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget);
-              v.setTextViewText(R.id.gun, “TYT 2027: “ + k / 86400000 + “ gün”);
-              v.setChronometer(R.id.sure, SystemClock.elapsedRealtime() + k % 86400000, null, k > 0);
-              v.setChronometerCountDown(R.id.sure, true);
-              m.updateAppWidget(ids, v);
-            }
-          }
-          EOF
-
-          cat > src/main/java/app/yks/Main.java <<‘EOF’
-          package app.yks;
-          import android.app.Activity;
-          import android.os.*;
-          import android.view.Gravity;
-          import android.widget.TextView;
-
-          public class Main extends Activity {
-            private final Handler h = new Handler(Looper.getMainLooper());
-            private TextView t;
-            private final Runnable tik = new Runnable() {
-              public void run() {
-                long s = (Sayac.kalan() + 999) / 1000;
-                t.setText(“YKS 2027\n\n” + s / 86400 + “ gün\n” + s / 3600 % 24 + “ saat\n”
-                    + s / 60 % 60 + “ dakika\n” + s % 60 + “ saniye”);
-                h.postDelayed(this, 250);
-              }
-            };
-            @Override protected void onCreate(Bundle b) {
-              super.onCreate(b);
-              t = new TextView(this);
-              t.setGravity(Gravity.CENTER);
-              t.setTextSize(36);
-              t.setTextColor(0xFFFFFFFF);
-              t.setBackgroundResource(R.drawable.bg);
-              setContentView(t);
-            }
-            @Override protected void onResume() { super.onResume(); tik.run(); }
-            @Override protected void onPause() { super.onPause(); h.removeCallbacks(tik); }
-          }
-          EOF
-      - run: gradle assembleDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: YKS2027-apk
-          path: build/outputs/apk/debug/*.apk
